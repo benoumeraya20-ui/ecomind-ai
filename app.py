@@ -95,8 +95,11 @@ if len(analysis) < 10:
 
 if selected_date != "None":
     analysis["analysis_date"] = pd.to_datetime(analysis[selected_date], errors="coerce")
+    invalid_date_count = int(analysis["analysis_date"].isna().sum())
+    if invalid_date_count:
+        st.warning(f"{invalid_date_count:,} valid-consumption row(s) have an unrecognized date/time and will remain in record order where no date is available.")
     if analysis["analysis_date"].notna().any():
-        analysis = analysis.sort_values("analysis_date").reset_index(drop=True)
+        analysis = analysis.sort_values("analysis_date", na_position="last").reset_index(drop=True)
         x_col, x_label = "analysis_date", selected_date
     else:
         analysis["record_number"] = np.arange(1, len(analysis) + 1)
@@ -175,6 +178,27 @@ with overview:
         st.metric("Minimum consumption", f"{minimum:,.2f} {energy_unit}")
         st.metric("Variability (CV)", f"{cv:.1f}%")
         st.metric("Features used by AI", len(used_features))
+
+    if selected_date != "None" and "analysis_date" in analysis.columns and analysis["analysis_date"].notna().sum() >= 7:
+        st.divider()
+        st.subheader(":material/calendar_month: Usage by day of week")
+        dated = analysis.dropna(subset=["analysis_date"]).copy()
+        dated["day_number"] = dated["analysis_date"].dt.dayofweek
+        day_names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        weekday_profile = dated.groupby("day_number")["consumption"].agg(["mean", "count"]).reindex(range(7))
+        weekday_profile["day"] = day_names
+        weekday_profile = weekday_profile.dropna(subset=["mean"])
+        if not weekday_profile.empty:
+            weekday_fig = px.bar(weekday_profile, x="day", y="mean", hover_data=["count"], labels={"day": "Day", "mean": f"Average consumption ({energy_unit})"}, title="Average consumption by weekday", color_discrete_sequence=["#31966d"])
+            weekday_fig.update_layout(plot_bgcolor="white", paper_bgcolor="white")
+            st.plotly_chart(weekday_fig, use_container_width=True)
+            dated["day_type"] = np.where(dated["day_number"] < 5, "Weekday", "Weekend")
+            day_type = dated.groupby("day_type")["consumption"].agg(["mean", "count"])
+            if {"Weekday", "Weekend"}.issubset(day_type.index):
+                w1, w2 = st.columns(2)
+                w1.metric("Weekday average", f"{day_type.loc['Weekday', 'mean']:,.2f} {energy_unit}")
+                w2.metric("Weekend average", f"{day_type.loc['Weekend', 'mean']:,.2f} {energy_unit}")
+                st.caption("This is a descriptive comparison only. Differences may reflect schedules, occupancy, weather, or data coverage.")
 
 with ai_tab:
     st.subheader(":material/psychology: Isolation Forest results")
