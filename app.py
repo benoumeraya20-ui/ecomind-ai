@@ -221,7 +221,7 @@ with actions:
             if selected_date != "None" and pd.notna(record.get("analysis_date")):
                 record_label = pd.Timestamp(record["analysis_date"]).strftime("%Y-%m-%d %H:%M")
             else:
-                record_label = f"Record {int(record['record_number']) if "record_number" in record.index else int(record_idx) + 1}"
+                record_label = f"Record {int(record_idx) + 1}"
             with st.container(border=True):
                 st.markdown(f"**{rank}. {record_label}**")
                 k1, k2, k3 = st.columns(3)
