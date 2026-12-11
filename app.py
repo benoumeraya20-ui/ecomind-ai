@@ -4,7 +4,7 @@ import numpy as np
 import plotly.express as px
 from sklearn.ensemble import IsolationForest
 
-st.set_page_config(page_title="EcoMind AI | Smart Campus Energy", page_icon="🌱", layout="wide")
+st.set_page_config(page_title="EcoMind AI | Smart Campus Energy", page_icon="🌿", layout="wide")
 
 st.markdown("""
 <style>
@@ -20,7 +20,7 @@ st.markdown("""
 
 st.markdown("""
 <div class="hero">
-<h1>🌱 EcoMind AI</h1>
+<h1>🌿 EcoMind AI</h1>
 <h3>Smart Campus Energy Optimizer</h3>
 <p>Understand campus energy patterns, investigate unusual activity, and make evidence-based sustainability decisions.</p>
 </div>
@@ -38,14 +38,14 @@ def sample_data():
     return pd.DataFrame({"date": dates, "consumption_kwh": np.round(consumption, 2), "occupancy": occupancy, "temperature_c": np.round(temperature, 1)})
 
 with st.sidebar:
-    st.header("⚙️ Workspace")
+    st.header(":material/tune: Workspace")
     uploaded_file = st.file_uploader("Upload campus energy data", type=["csv"])
     st.divider()
-    st.subheader("Machine learning")
+    st.subheader(":material/model_training: Machine learning")
     contamination = st.slider("Expected anomaly proportion", 0.01, 0.20, 0.05, 0.01, help="Model setting: expected share of records flagged, not a measured error rate.")
     estimators = st.select_slider("Model size", options=[100, 200, 300, 500], value=200)
     st.divider()
-    st.subheader("Optional impact estimates")
+    st.subheader(":material/eco: Optional impact estimates")
     energy_unit = st.text_input("Energy unit", "kWh")
     tariff = st.number_input("Cost per energy unit", min_value=0.0, value=0.0, step=0.01)
     currency = st.text_input("Currency label", "USD", max_chars=8)
@@ -72,7 +72,7 @@ if not numeric_columns:
     st.stop()
 
 date_candidates = [c for c in df.columns if any(k in c.lower() for k in ("date", "time", "timestamp"))]
-st.subheader("1 · Configure analysis")
+st.subheader(":material/settings: 1 · Configure analysis")
 c1, c2 = st.columns([2, 1])
 with c1:
     selected_column = st.selectbox("Primary energy-consumption column", numeric_columns)
@@ -132,7 +132,7 @@ mid = len(analysis) // 2
 period_change = ((cons.iloc[mid:].mean() - cons.iloc[:mid].mean()) / abs(cons.iloc[:mid].mean()) * 100) if mid and cons.iloc[:mid].mean() != 0 else None
 
 st.divider()
-st.subheader("2 · Campus energy overview")
+st.subheader(":material/monitoring: 2 · Campus energy overview")
 m1, m2, m3, m4 = st.columns(4)
 m1.metric("Total consumption", f"{total:,.2f} {energy_unit}")
 m2.metric("Average per record", f"{average:,.2f} {energy_unit}")
@@ -150,10 +150,10 @@ if tariff > 0 or emission_factor > 0:
 if period_change is not None:
     st.caption(f"Second-half average is {abs(period_change):.1f}% {'higher' if period_change > 0 else 'lower'} than the first half. This comparison does not explain the cause.")
 
-overview, ai_tab, actions, data_tab = st.tabs(["📈 Trends & patterns", "🧠 AI anomaly insights", "🌿 Action plan", "📄 Data & export"])
+overview, ai_tab, actions, data_tab = st.tabs([":material/monitoring: Trends & patterns", ":material/psychology: AI anomaly insights", ":material/lightbulb: Action plan", ":material/dataset: Data & export"])
 
 with overview:
-    st.subheader("Consumption trend")
+    st.subheader(":material/show_chart: Consumption trend")
     chart = analysis.copy()
     chart["rolling_average"] = chart["consumption"].rolling(window=max(3, min(7, len(chart)//3)), min_periods=1).mean()
     fig = px.line(chart, x=x_col, y="consumption", markers=True, labels={x_col: x_label, "consumption": f"Consumption ({energy_unit})"}, title="Energy consumption over time")
@@ -176,7 +176,7 @@ with overview:
         st.metric("Features used by AI", len(used_features))
 
 with ai_tab:
-    st.subheader("Isolation Forest results")
+    st.subheader(":material/psychology: Isolation Forest results")
     st.write(f"Analyzed {len(analysis):,} records using {len(used_features)} feature(s): {', '.join(used_features)}.")
     st.caption("Isolation Forest detects records that differ from the selected feature patterns. It does not identify the cause.")
     if anomalies.empty:
@@ -186,10 +186,10 @@ with ai_tab:
         display = ([selected_date] if selected_date != "None" else []) + used_features + ["anomaly_score", "anomaly_status"]
         display = list(dict.fromkeys(c for c in display if c in anomalies.columns))
         st.dataframe(anomalies[display].sort_values("anomaly_score", ascending=False), use_container_width=True, hide_index=True)
-        st.download_button("⬇️ Download flagged records", anomalies.to_csv(index=False).encode("utf-8"), "ecomind_anomaly_records.csv", "text/csv")
+        st.download_button(":material/download: Download flagged records", anomalies.to_csv(index=False).encode("utf-8"), "ecomind_anomaly_records.csv", "text/csv")
 
 with actions:
-    st.subheader("Data-driven review plan")
+    st.subheader(":material/task_alt: Data-driven review plan")
     recommendations = []
     if peak > average * 1.5:
         recommendations.append(("Investigate peak consumption", f"The maximum ({peak:,.2f} {energy_unit}) is over 1.5× the average. Check its timestamp, occupancy, and equipment logs."))
@@ -209,13 +209,13 @@ with actions:
     st.info("EcoMind AI is a decision-support prototype. It does not automatically control campus equipment.")
 
 with data_tab:
-    st.subheader("Dataset quality & export")
+    st.subheader(":material/database: Dataset quality & export")
     a, b, c = st.columns(3)
     a.metric("Uploaded rows", f"{len(df):,}")
     b.metric("Valid consumption rows", f"{len(analysis):,}")
     c.metric("Excluded rows", f"{len(df) - len(analysis):,}")
     st.dataframe(analysis, use_container_width=True, hide_index=True)
-    st.download_button("⬇️ Download full analysis", analysis.to_csv(index=False).encode("utf-8"), "ecomind_full_analysis.csv", "text/csv")
+    st.download_button(":material/download: Download full analysis", analysis.to_csv(index=False).encode("utf-8"), "ecomind_full_analysis.csv", "text/csv")
 
 st.divider()
 st.caption("EcoMind AI prototype · Python · Streamlit · Pandas · Plotly · Scikit-learn · Isolation Forest")
