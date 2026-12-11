@@ -77,7 +77,9 @@ c1, c2 = st.columns([2, 1])
 with c1:
     selected_column = st.selectbox("Primary energy-consumption column", numeric_columns)
 with c2:
-    selected_date = st.selectbox("Date / time column", ["None"] + date_candidates)
+    date_options = ["None"] + date_candidates
+    default_date_index = 1 if date_candidates else 0
+    selected_date = st.selectbox("Date / time column", date_options, index=default_date_index, help="A detected date/time column is selected automatically. Choose None to disable time-based analysis.")
 
 extra_candidates = [c for c in numeric_columns if c != selected_column]
 suggested_features = [name for name in ("occupancy", "temperature_c") if name in extra_candidates]
