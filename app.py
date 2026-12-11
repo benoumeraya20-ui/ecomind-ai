@@ -257,10 +257,10 @@ with actions:
                 k3.metric("Anomaly score", f"{float(record['anomaly_score']):.4f}")
                 unusual = []
                 for feature in used_features:
-                    baseline = pd.to_numeric(analysis[feature], errors="coerce").replace([np.inf, -np.inf], np.nan).dropna()
+                    baseline = matrix[feature].replace([np.inf, -np.inf], np.nan).dropna()
                     if baseline.empty:
                         continue
-                    observed = float(record[feature])
+                    observed = float(matrix.loc[record.name, feature])
                     center = float(baseline.median())
                     q1, q3 = float(baseline.quantile(0.25)), float(baseline.quantile(0.75))
                     scale = (q3 - q1) / 1.349
