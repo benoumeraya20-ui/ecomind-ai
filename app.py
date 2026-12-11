@@ -97,7 +97,7 @@ if selected_date != "None":
     analysis["analysis_date"] = pd.to_datetime(analysis[selected_date], errors="coerce")
     invalid_date_count = int(analysis["analysis_date"].isna().sum())
     if invalid_date_count:
-        st.warning(f"{invalid_date_count:,} valid-consumption row(s) have an unrecognized date/time and will remain in record order where no date is available.")
+        st.warning(f"{invalid_date_count:,} valid-consumption row(s) have an unrecognized date/time and are placed after rows with valid dates.")
     if analysis["analysis_date"].notna().any():
         analysis = analysis.sort_values("analysis_date", na_position="last").reset_index(drop=True)
         x_col, x_label = "analysis_date", selected_date
