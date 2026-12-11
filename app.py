@@ -156,7 +156,7 @@ if tariff > 0 or emission_factor > 0:
 if period_change is not None:
     st.caption(f"Second-half average is {abs(period_change):.1f}% {'higher' if period_change > 0 else 'lower'} than the first half. This comparison does not explain the cause.")
 
-overview, ai_tab, actions, data_tab = st.tabs([":material/monitoring: Trends & patterns", ":material/psychology: AI anomaly insights", ":material/lightbulb: Action plan", ":material/dataset: Data & export"])
+overview, ai_tab, actions, savings_tab, data_tab = st.tabs([":material/monitoring: Trends & patterns", ":material/psychology: AI anomaly insights", ":material/lightbulb: Action plan", ":material/savings: Savings simulator", ":material/dataset: Data & export"])
 
 with overview:
     st.subheader(":material/show_chart: Consumption trend")
@@ -291,6 +291,48 @@ with actions:
                 for check in checks:
                     st.write(f"- {check}")
     st.info("EcoMind AI is a decision-support prototype. It does not automatically control campus equipment.")
+
+with savings_tab:
+    st.subheader(":material/savings: Smart Energy Saving Simulator")
+    st.write("Explore a reduction scenario using the consumption total from the selected dataset.")
+    reduction_pct = st.slider("Target consumption reduction", min_value=1, max_value=30, value=10, step=1, format="%d%%")
+    if total <= 0:
+        st.warning("The simulator requires a positive total energy consumption to calculate a meaningful scenario.")
+    else:
+        estimated_saving = total * reduction_pct / 100
+        projected_total = total - estimated_saving
+        s1, s2, s3 = st.columns(3)
+        s1.metric("Baseline consumption", f"{total:,.2f} {energy_unit}")
+        s2.metric("Estimated energy saved", f"{estimated_saving:,.2f} {energy_unit}", f"{reduction_pct}% scenario")
+        s3.metric("Projected consumption", f"{projected_total:,.2f} {energy_unit}")
+        impact_cols = st.columns(2)
+        if tariff > 0:
+            estimated_cost_saving = estimated_saving * tariff
+            impact_cols[0].metric("Estimated cost avoided", f"{estimated_cost_saving:,.2f} {currency}")
+        else:
+            impact_cols[0].info("Enter a verified cost per energy unit in the sidebar to estimate financial impact.")
+        if emission_factor > 0:
+            avoided_emissions = estimated_saving * emission_factor
+            impact_cols[1].metric("Estimated emissions avoided", f"{avoided_emissions:,.2f} kg CO₂e")
+        else:
+            impact_cols[1].info("Enter a verified emissions factor in the sidebar to estimate CO₂e impact.")
+        scenario_rows = []
+        for pct in (5, 10, 15, 20):
+            saved = total * pct / 100
+            row = {
+                "Scenario": f"{pct}% reduction",
+                f"Energy saved ({energy_unit})": round(saved, 2),
+                f"Projected consumption ({energy_unit})": round(total - saved, 2)
+            }
+            if tariff > 0:
+                row[f"Estimated cost avoided ({currency})"] = round(saved * tariff, 2)
+            if emission_factor > 0:
+                row["Estimated emissions avoided (kg CO₂e)"] = round(saved * emission_factor, 2)
+            scenario_rows.append(row)
+        st.markdown("**Scenario comparison**")
+        st.dataframe(pd.DataFrame(scenario_rows), use_container_width=True, hide_index=True)
+        st.caption("Scenario estimates assume the selected reduction applies proportionally to all analyzed consumption. Cost and emissions are scaled linearly using only the values you entered. These are not guaranteed savings or an engineering forecast.")
+    st.info("Use this simulator to compare targets, then validate feasibility with campus facility staff before implementing any energy-saving measure.")
 
 with data_tab:
     st.subheader(":material/database: Dataset quality & export")
