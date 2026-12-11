@@ -341,18 +341,41 @@ with data_tab:
     b.metric("Valid consumption rows", f"{len(analysis):,}")
     c.metric("Excluded rows", f"{len(df) - len(analysis):,}")
     st.dataframe(analysis, use_container_width=True, hide_index=True)
-    st.markdown("**Data quality checks**")
+    st.markdown("**Dataset validation checks**")
+    raw_consumption = pd.to_numeric(df[selected_column], errors="coerce")
+    negative_count = int((raw_consumption < 0).sum())
+    zero_count = int((raw_consumption == 0).sum())
+    duplicate_count = int(df.duplicated().sum())
+    q1, q2, q3 = st.columns(3)
+    q1.metric("Negative consumption values", f"{negative_count:,}")
+    q2.metric("Zero consumption values", f"{zero_count:,}")
+    q3.metric("Duplicate rows", f"{duplicate_count:,}")
+    if negative_count:
+        st.warning("Negative consumption values were retained in the analysis. Review meter conventions first; they may represent exports, corrections, or invalid readings.")
+    if duplicate_count:
+        st.warning("Duplicate rows were detected. Review them before interpreting totals because repeated records can inflate consumption.")
+    if zero_count:
+        st.info("Zero-consumption rows were retained. Confirm whether they represent valid shutdown periods or missing meter readings.")
+    st.markdown("**Column-level quality report**")
     quality_rows = []
     for column in df.columns:
         missing_count = int(df[column].isna().sum())
         quality_rows.append({"Column": column, "Missing values": missing_count, "Missing rate": f"{missing_count / len(df) * 100:.1f}%" if len(df) else "—", "Data type": str(df[column].dtype)})
     quality_df = pd.DataFrame(quality_rows)
     st.dataframe(quality_df, use_container_width=True, hide_index=True)
+    validation_rows = [
+        {"Check": "Negative consumption values", "Count": negative_count, "Interpretation": "Review sign convention; retained in analysis"},
+        {"Check": "Zero consumption values", "Count": zero_count, "Interpretation": "Confirm shutdown vs missing reading"},
+        {"Check": "Duplicate full rows", "Count": duplicate_count, "Interpretation": "Review possible repeated records"}
+    ]
     if selected_date != "None":
         parsed_dates = pd.to_datetime(df[selected_date], errors="coerce")
         invalid_dates = int(parsed_dates.isna().sum())
         st.metric("Unparseable date/time values", f"{invalid_dates:,}")
+        validation_rows.append({"Check": "Unparseable date/time values", "Count": invalid_dates, "Interpretation": "Excluded from time-based grouping"})
+    validation_df = pd.DataFrame(validation_rows)
     st.download_button(":material/download: Download data quality report", quality_df.to_csv(index=False).encode("utf-8"), "ecomind_data_quality_report.csv", "text/csv")
+    st.download_button(":material/download: Download validation checks", validation_df.to_csv(index=False).encode("utf-8"), "ecomind_validation_checks.csv", "text/csv")
     st.download_button(":material/download: Download full analysis", analysis.to_csv(index=False).encode("utf-8"), "ecomind_full_analysis.csv", "text/csv")
 
 st.divider()
