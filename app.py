@@ -28,7 +28,8 @@ st.markdown("""
 
 def sample_data():
     rng = np.random.default_rng(42)
-    dates = pd.date_range("2026-11-01", periods=90, freq="D")
+    demo_end_date = pd.Timestamp.now(tz="Africa/Algiers").normalize().tz_localize(None)
+    dates = pd.date_range(end=demo_end_date, periods=90, freq="D")
     occupancy = rng.integers(280, 900, size=90)
     temperature = rng.normal(22, 4, size=90).clip(10, 34)
     consumption = 70 + occupancy * 0.055 + temperature * 1.15 + rng.normal(0, 8, 90)
@@ -280,12 +281,13 @@ with actions:
                         st.write(f"- {feature} = {observed:,.2f}; baseline median = {center:,.2f}; approximately {abs(deviation):.1f} robust scale(s) {direction} baseline.")
                 else:
                     st.write("The selected features do not have enough variation to calculate a stable feature-level deviation.")
-                if energy_delta > 0:
+                energy_deviation_pct = abs(energy_pct) if energy_pct is not None else 0
+                if energy_deviation_pct <= 5:
+                    st.markdown("**Potential interpretation:** consumption is close to the dataset median. The anomaly flag may be driven mainly by the combination of context features rather than an unusual energy value.")
+                elif energy_delta > 0:
                     st.markdown("**Potential interpretation:** consumption is higher than the dataset median for this record. This is a review priority, not proof of energy waste.")
-                elif energy_delta < 0:
-                    st.markdown("**Potential interpretation:** consumption is lower than the dataset median. Check whether this reflects normal low activity, a schedule change, or a data issue.")
                 else:
-                    st.markdown("**Potential interpretation:** consumption is near the dataset median, but the combination of selected features was unusual to the model.")
+                    st.markdown("**Potential interpretation:** consumption is lower than the dataset median. Check whether this reflects normal low activity, a schedule change, or a data issue.")
                 checks = ["Confirm the date, meter reading, and energy unit.", "Compare occupancy and operating schedules for this period.", "Review weather conditions and equipment / maintenance logs.", "Ask facility staff to validate the finding before taking action."]
                 st.markdown("**Suggested verification**")
                 for check in checks:
