@@ -206,6 +206,63 @@ with actions:
         with st.container(border=True):
             st.markdown(f"**{i}. {title}**")
             st.write(detail)
+    st.divider()
+    st.subheader(":material/psychology_alt: Individual anomaly explanations")
+    st.write("The explanations below compare each flagged record with the dataset baseline. They identify unusual measurements, not proven causes.")
+    if anomalies.empty:
+        st.success("There are no flagged records to explain. Try adjusting the model settings or adding relevant context features.")
+    else:
+        top_anomalies = anomalies.sort_values("anomaly_score", ascending=False).head(5)
+        st.caption(f"Showing the {len(top_anomalies)} highest-scoring records. Feature deviations use a robust baseline (median and IQR where possible).")
+        for rank, (record_idx, record) in enumerate(top_anomalies.iterrows(), 1):
+            energy_value = float(record["consumption"])
+            energy_delta = energy_value - median
+            energy_pct = (energy_delta / abs(median) * 100) if median else None
+            if selected_date != "None" and pd.notna(record.get("analysis_date")):
+                record_label = pd.Timestamp(record["analysis_date"]).strftime("%Y-%m-%d %H:%M")
+            else:
+                record_label = f"Record {int(record['record_number'])}"
+            with st.container(border=True):
+                st.markdown(f"**{rank}. {record_label}**")
+                k1, k2, k3 = st.columns(3)
+                k1.metric("Consumption", f"{energy_value:,.2f} {energy_unit}")
+                k2.metric("Difference from median", f"{energy_delta:+,.2f} {energy_unit}", f"{energy_pct:+.1f}%" if energy_pct is not None else None)
+                k3.metric("Anomaly score", f"{float(record['anomaly_score']):.4f}")
+                unusual = []
+                for feature in used_features:
+                    baseline = pd.to_numeric(analysis[feature], errors="coerce").replace([np.inf, -np.inf], np.nan).dropna()
+                    if baseline.empty:
+                        continue
+                    observed = float(record[feature])
+                    center = float(baseline.median())
+                    q1, q3 = float(baseline.quantile(0.25)), float(baseline.quantile(0.75))
+                    scale = (q3 - q1) / 1.349
+                    if scale <= 1e-9:
+                        mad = float((baseline - center).abs().median())
+                        scale = mad * 1.4826
+                    if scale <= 1e-9:
+                        scale = float(baseline.std())
+                    if scale > 1e-9:
+                        robust_deviation = (observed - center) / scale
+                        unusual.append((abs(robust_deviation), feature, observed, center, robust_deviation))
+                unusual.sort(reverse=True)
+                if unusual:
+                    st.markdown("**Evidence from selected features**")
+                    for _, feature, observed, center, deviation in unusual[:3]:
+                        direction = "above" if deviation > 0 else "below"
+                        st.write(f"- {feature} = {observed:,.2f}; baseline median = {center:,.2f}; approximately {abs(deviation):.1f} robust scale(s) {direction} baseline.")
+                else:
+                    st.write("The selected features do not have enough variation to calculate a stable feature-level deviation.")
+                if energy_delta > 0:
+                    st.markdown("**Potential interpretation:** consumption is higher than the dataset median for this record. This is a review priority, not proof of energy waste.")
+                elif energy_delta < 0:
+                    st.markdown("**Potential interpretation:** consumption is lower than the dataset median. Check whether this reflects normal low activity, a schedule change, or a data issue.")
+                else:
+                    st.markdown("**Potential interpretation:** consumption is near the dataset median, but the combination of selected features was unusual to the model.")
+                checks = ["Confirm the date, meter reading, and energy unit.", "Compare occupancy and operating schedules for this period.", "Review weather conditions and equipment / maintenance logs.", "Ask facility staff to validate the finding before taking action."]
+                st.markdown("**Suggested verification**")
+                for check in checks:
+                    st.write(f"- {check}")
     st.info("EcoMind AI is a decision-support prototype. It does not automatically control campus equipment.")
 
 with data_tab:
