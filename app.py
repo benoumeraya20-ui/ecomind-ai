@@ -80,7 +80,8 @@ with c2:
     selected_date = st.selectbox("Date / time column", ["None"] + date_candidates)
 
 extra_candidates = [c for c in numeric_columns if c != selected_column]
-extra_features = st.multiselect("Additional AI context features (optional)", extra_candidates, default=[], help="Examples: occupancy, temperature, building load. Avoid IDs and unrelated numeric columns.")
+suggested_features = [name for name in ("occupancy", "temperature_c") if name in extra_candidates]
+extra_features = st.multiselect("Additional AI context features (optional)", extra_candidates, default=suggested_features, help="Suggested demo features are selected automatically when available. Choose relevant operational context such as occupancy or temperature; avoid IDs and unrelated numeric columns.")
 feature_columns = [selected_column] + extra_features
 
 values = pd.to_numeric(df[selected_column], errors="coerce")
@@ -272,6 +273,18 @@ with data_tab:
     b.metric("Valid consumption rows", f"{len(analysis):,}")
     c.metric("Excluded rows", f"{len(df) - len(analysis):,}")
     st.dataframe(analysis, use_container_width=True, hide_index=True)
+    st.markdown("**Data quality checks**")
+    quality_rows = []
+    for column in df.columns:
+        missing_count = int(df[column].isna().sum())
+        quality_rows.append({"Column": column, "Missing values": missing_count, "Missing rate": f"{missing_count / len(df) * 100:.1f}%" if len(df) else "—", "Data type": str(df[column].dtype)})
+    quality_df = pd.DataFrame(quality_rows)
+    st.dataframe(quality_df, use_container_width=True, hide_index=True)
+    if selected_date != "None":
+        parsed_dates = pd.to_datetime(df[selected_date], errors="coerce")
+        invalid_dates = int(parsed_dates.isna().sum())
+        st.metric("Unparseable date/time values", f"{invalid_dates:,}")
+    st.download_button(":material/download: Download data quality report", quality_df.to_csv(index=False).encode("utf-8"), "ecomind_data_quality_report.csv", "text/csv")
     st.download_button(":material/download: Download full analysis", analysis.to_csv(index=False).encode("utf-8"), "ecomind_full_analysis.csv", "text/csv")
 
 st.divider()
